@@ -194,6 +194,7 @@ getMCHistosSR(TFile *inFile, const std::string &period, const char *variable,
   };
 
   Float_t lumi = LumiPerPeriod.at(period);
+  LOG("[getMCHistosSR]\t scaling the MC by " << lumi << " fb-1", 3);
 
   TH1D *signal = mkHistoSum("signal", MC_SignalH125);
   signal->Scale(lumi * 1000.);
@@ -264,6 +265,7 @@ getMCHistosCR(TFile *inFile, const std::string &period, const char *variable,
                              mkBundleName(sampleName), fsFlav);
   };
   Float_t lumi = LumiPerPeriod.at(period);
+  LOG("[getMCHistosCR]\t scaling the MC by " << lumi << " fb-1", 3);
   bool isDYUnited = static_cast<bool>(getMCIdx(periodIndex.at(period)));
   TH1D *DY =
       mkHistoSum("DY_CR", isDYUnited ? View(MC_BkgDYUnited) : View(MC_BkgDY));
@@ -531,7 +533,7 @@ void drawPlots(
 
   legend->Draw();
 
-  float lumi, cmEnergy;
+  float lumi(0), cmEnergy;
   for (const std::string &period : periods) {
     lumi += LumiPerPeriod.at(period);
     cmEnergy = sqrtSPerPeriod.at(period);
