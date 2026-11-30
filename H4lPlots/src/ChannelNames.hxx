@@ -248,8 +248,8 @@ constexpr std::array<View<const char *>, 2> MC_dataSets = {
 enum mcDataSet { separatedDY, unitedDY };
 
 constexpr std::array<View<const char *>, 6> Data_dataSets{
-    Data_dataSets2022,       Data_dataSets2022EE, Data_EGamma2023preBPix,
-    Data_EGamma2023postBPix, Data_dataSets2024,   Data_dataSets2025};
+    Data_dataSets2022,         Data_dataSets2022EE, Data_dataSets2023preBPix,
+    Data_dataSets2023postBPix, Data_dataSets2024,   Data_dataSets2025};
 enum dataPeriod { y2022, y2022EE, y2023preBPix, y2023postBPix, y2024, y2025 };
 
 constexpr mcDataSet getMCIdx(dataPeriod year) {
