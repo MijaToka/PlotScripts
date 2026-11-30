@@ -64,8 +64,15 @@ const std::map<std::string, float> sqrtSPerPeriod = {
 const std::unordered_map<std::string, std::vector<std::string>>
     dataSetPerPeriod = {
         {"Run3",
-         {"2022", "2022EE", "2023preBPix", "2023postBPix", "2024", "2025"
-          /*, "2026"*/}},
+         {
+             "2022",
+             "2022EE",
+             "2023preBPix",
+             "2023postBPix",
+             "2024",
+             "2025", //"2026",
+         }},
+        {"2023", {"2023preBPix", "2023postBPix"}},
 };
 
 struct blindInterval {
