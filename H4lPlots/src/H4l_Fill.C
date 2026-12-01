@@ -85,13 +85,14 @@ Float_t get_genEventSumwSample(const std::vector<std::string> &files) {
 template <bool hasCR>
 ROOT::RDF::RNode initializeRDF(const std::vector<std::string> &files) {
   ROOT::RDF::RNode df = ROOT::RDataFrame("Events", files);
-  df = df.Define("eventWeight", []() { return 1.; }, {});
+  df = df.Define("eventWeightBare", []() -> Float_t { return 1.; }, {})
+           .Define("eventWeight", []() -> Float_t { return 1.; }, {});
 
   if constexpr (hasCR) {
-    df = df.Define("eventWeightCR2P2F", []() { return 1.; }, {})
-             .Define("eventWeightCR3P1F", []() { return 1.; }, {})
-             .Define("eventWeightCRSS", []() { return 1.; }, {})
-             .Define("eventWeightCRZL", []() { return 1.; }, {});
+    df = df.Define("eventWeightCR2P2F", []() -> Float_t { return 1.; }, {})
+             .Define("eventWeightCR3P1F", []() -> Float_t { return 1.; }, {})
+             .Define("eventWeightCRSS", []() -> Float_t { return 1.; }, {})
+             .Define("eventWeightCRZL", []() -> Float_t { return 1.; }, {});
   }
   return df;
 }
@@ -100,55 +101,52 @@ template <bool hasCR>
 ROOT::RDF::RNode calculateEventWeight(Float_t genEventSumw,
                                       ROOT::RDF::RNode df) {
 
-  auto calculateWeight = [genEventSumw](Float_t overallWeight,
-                                        ROOT::RVecF dataMCWeight,
-                                        Short_t bestIdx) -> Float_t {
-    if (genEventSumw == 0 || bestIdx == -1)
-      return 0.;
-    else
-      return overallWeight * dataMCWeight[bestIdx] / genEventSumw;
+  auto calculateWeight = [](Float_t bareWeight, ROOT::RVecF dataMCWeight,
+                            Short_t bestIdx) -> Float_t {
+    return bestIdx >= 0 ? bareWeight * dataMCWeight[bestIdx] : 0;
   };
 
-  df =
-      df.Redefine("eventWeight", calculateWeight,
-                  {"overallEventWeight", "ZZCand_dataMCWeight", "bestCandIdx"});
+  df = df.Redefine("eventWeightBare",
+                   [genEventSumw](Float_t overallWeight) -> Float_t {
+                     return genEventSumw != 0 ? overallWeight / genEventSumw
+                                              : 0.;
+                   },
+                   {"overallEventWeight"})
+           .Redefine("eventWeight", calculateWeight,
+                     {"eventWeightBare", "ZZCand_dataMCWeight", "bestCandIdx"});
 
   if constexpr (hasCR) {
     df = df.Redefine(
                "eventWeightCR2P2F", calculateWeight,
-               {"overallEventWeight", "ZLLCand_dataMCWeight", "ZLLbest2P2FIdx"})
+               {"eventWeightBare", "ZLLCand_dataMCWeight", "ZLLbest2P2FIdx"})
              .Redefine("eventWeightCR3P1F", calculateWeight,
                        {"overallEventWeight", "ZLLCand_dataMCWeight",
                         "ZLLbest3P1FIdx"})
              .Redefine(
                  "eventWeightCRSS", calculateWeight,
-                 {"overallEventWeight", "ZLLCand_dataMCWeight", "ZLLbestSSIdx"})
+                 {"eventWeightBare", "ZLLCand_dataMCWeight", "ZLLbestSSIdx"})
              .Redefine(
                  "eventWeightCRZL",
-                 [genEventSumw](
-                     Float_t overallWeight, ROOT::RVecF ElectronWeights,
-                     ROOT::RVecF MuonWeights, int nElectron, Short_t bestZIdx,
-                     Short_t bestZLIdx, ROOT::VecOps::RVec<Short_t> l1Idxs,
-                     ROOT::VecOps::RVec<Short_t> l2Idxs) -> Float_t {
-                   if (genEventSumw == 0 || bestZLIdx == -1) {
+                 [](Float_t bareWeight, ROOT::RVecF ElectronWeights,
+                    ROOT::RVecF MuonWeights, int nElectron, Short_t bestZIdx,
+                    Short_t bestZLIdx, ROOT::VecOps::RVec<Short_t> l1Idxs,
+                    ROOT::VecOps::RVec<Short_t> l2Idxs) -> Float_t {
+                   if (bestZLIdx == -1) {
                      return 0;
                    } else {
                      Float_t dataMCWeight(1);
                      for (Short_t lIdx : {l1Idxs[bestZIdx], l2Idxs[bestZIdx]}) {
                        if (lIdx < 0)
                          continue;
-
-                       if (lIdx < nElectron) {
-                         dataMCWeight *= ElectronWeights[lIdx];
-                       } else {
-                         dataMCWeight *= MuonWeights[lIdx - nElectron];
-                       }
+                       dataMCWeight *= (lIdx < nElectron)
+                                           ? ElectronWeights[lIdx]
+                                           : MuonWeights[lIdx - nElectron];
                      }
 
-                     return overallWeight * dataMCWeight / genEventSumw;
+                     return bareWeight * dataMCWeight;
                    }
                  },
-                 {"overallEventWeight", "Electron_dataMC", "Muon_dataMC",
+                 {"eventWeightBare", "Electron_dataMC", "Muon_dataMC",
                   "nElectron", "bestZIdx", "ZLCand_lepIdx", "ZCand_l1Idx",
                   "ZCand_l2Idx"});
   }
@@ -236,7 +234,6 @@ void fillHistos(const DataSet &sample, TFile &outFile) {
   df = initializeVariables<hasCR>(df);
 
   std::vector<ROOT::RDF::RResultPtr<TH1D>> histograms;
-  std::vector<ROOT::RDF::RResultHandle> sumWs;
 
   std::vector<ROOT::RDF::RResultHandle> handles;
 
@@ -272,10 +269,7 @@ void fillHistos(const DataSet &sample, TFile &outFile) {
   LOG("[fillHistos]\tWriting histograms to output file", 1);
 
   for (size_t i = 0; i < histograms.size(); ++i) {
-    LOG("[fillHistos]\tWriting hitogram "
-            << histograms[i]->GetName() << " with "
-            << sumWs[i].GetValue<Double_t>() << " events",
-        2);
+    LOG("[fillHistos]\tWriting hitogram " << histograms[i]->GetName(), 2);
     histograms[i]->Write();
   }
 }

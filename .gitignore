@@ -13,3 +13,5 @@
 /mountRemote.sh
 /remoteCJLST
 *.so
+*C_ACLiC*
+*_C.d

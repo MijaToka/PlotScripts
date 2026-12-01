@@ -33,6 +33,7 @@ class HistogramModel {
       addFilter("bestCandIdx>=0");
     }
   }
+
   void applyFSFlavorFilter() {
     if (fsFlav == FinalStateFlavor::L4)
       return;
@@ -41,15 +42,11 @@ class HistogramModel {
                                 static_cast<Int_t>(fsFlav)));
       return;
     }
-    if (crIdx == ZL) {
-      addFilter(
-          TString::Format("abs(ZLFSflav)==%i", static_cast<Int_t>(fsFlav)));
-      return;
-    }
     addFilter(TString::Format("abs(ZLL%sFSflav)==%i", CRNames.at(crIdx).c_str(),
                               static_cast<Int_t>(fsFlav)));
     return;
   }
+
   void initializeXlabel() {
     if (fsFlav != FinalStateFlavor::L4) {
       TString fsReplace =
